@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
+using RimWorld;
 using Verse;
 
 namespace WhileYoureUp;
@@ -31,6 +32,12 @@ partial class Mod
     static readonly MethodInfo PuahMethod_JobDriver_UnloadYourHauledInventory_FirstUnloadableThing =
         AccessTools.DeclaredMethod(PuahType_JobDriver_UnloadYourHauledInventory, "FirstUnloadableThing");
 
+    // Continued chooses the item and its storage destination together, including non-slot storage.
+    static readonly MethodInfo PuahMethod_JobDriver_UnloadYourHauledInventory_FirstUnloadableThingWithDestination =
+        PuahType_CompHauledToInventory is null ? null :
+        AccessTools.DeclaredMethod(PuahType_JobDriver_UnloadYourHauledInventory, "FirstUnloadableThingWithDestination",
+            new[] { typeof(Pawn), PuahType_CompHauledToInventory, typeof(IntVec3).MakeByRefType(), typeof(IHaulDestination).MakeByRefType() });
+
     static readonly MethodInfo PuahMethod_JobDriver_UnloadYourHauledInventory_MakeNewToils =
         AccessTools.DeclaredMethod(PuahType_JobDriver_UnloadYourHauledInventory, "MakeNewToils");
 
@@ -52,7 +59,9 @@ partial class Mod
         ("method PickUpAndHaul.WorkGiver_HaulToInventory.JobOnThing", PuahMethod_WorkGiver_HaulToInventory_JobOnThing),
         ("method PickUpAndHaul.WorkGiver_HaulToInventory.TryFindBestBetterStoreCellFor", PuahMethod_WorkGiver_HaulToInventory_TryFindBestBetterStoreCellFor),
         ("method PickUpAndHaul.WorkGiver_HaulToInventory.AllocateThingAtStoreTarget or AllocateThingAtCell", PuahMethod_WorkGiver_HaulToInventory_AllocateThingAt),
-        ("method PickUpAndHaul.JobDriver_UnloadYourHauledInventory.FirstUnloadableThing", PuahMethod_JobDriver_UnloadYourHauledInventory_FirstUnloadableThing),
+        ("method PickUpAndHaul.JobDriver_UnloadYourHauledInventory.FirstUnloadableThing or FirstUnloadableThingWithDestination",
+            PuahMethod_JobDriver_UnloadYourHauledInventory_FirstUnloadableThing ??
+            PuahMethod_JobDriver_UnloadYourHauledInventory_FirstUnloadableThingWithDestination),
         ("method PickUpAndHaul.JobDriver_UnloadYourHauledInventory.MakeNewToils", PuahMethod_JobDriver_UnloadYourHauledInventory_MakeNewToils),
         ("method PickUpAndHaul.CompHauledToInventory.GetHashSet", PuahMethod_CompHauledToInventory_GetHashSet),
         ("field PickUpAndHaul.WorkGiver_HaulToInventory.skipCells", PuahField_WorkGiver_HaulToInventory_SkipCells),
