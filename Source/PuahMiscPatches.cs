@@ -130,7 +130,10 @@ partial class Mod
     [HarmonyPatch]
     static class Puah_JobDriver_UnloadYourHauledInventory__FirstUnloadableThing_Patch
     {
-        static bool       Prepare()      => havePuah;
+        // Continued's selector must keep its item, cell and container in sync.
+        static bool       Prepare()      => havePuah &&
+            PuahMethod_JobDriver_UnloadYourHauledInventory_FirstUnloadableThingWithDestination is null &&
+            PuahMethod_JobDriver_UnloadYourHauledInventory_FirstUnloadableThing is not null;
         static MethodBase TargetMethod() => PuahMethod_JobDriver_UnloadYourHauledInventory_FirstUnloadableThing;
 
         // todo :PatchNeighborCheck
