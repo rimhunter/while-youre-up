@@ -2,7 +2,7 @@ using System.Linq;
 using RimWorld;
 using Verse;
 
-namespace WyuTestRunner.Scenarios
+namespace RimhunterTestRunner.Scenarios
 {
     static class StorageCacheCorrectness
     {

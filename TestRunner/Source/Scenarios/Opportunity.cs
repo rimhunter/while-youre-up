@@ -4,7 +4,7 @@ using RimWorld;
 using RimWorld.Planet;
 using Verse;
 
-namespace WyuTestRunner.Scenarios
+namespace RimhunterTestRunner.Scenarios
 {
     static class Opportunity
     {

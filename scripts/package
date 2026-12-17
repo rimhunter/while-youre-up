@@ -12,7 +12,8 @@ fi
 for v in 1.6 1.7; do
   [ -f "$here/$v/Assemblies/WhileYoureUp.dll" ] || { echo "package: $v/Assemblies/WhileYoureUp.dll is missing; build first" >&2; exit 4; }
 done
-[ ! -e "$here/About/PublishedFileId.txt" ] || { echo "package: About/PublishedFileId.txt would point the uploader at an existing Workshop page; remove it" >&2; exit 4; }
+workshop_id=3840774230
+[ "$(cat "$here/About/PublishedFileId.txt" 2>/dev/null)" = "$workshop_id" ] || { echo "package: About/PublishedFileId.txt must hold this mod's Workshop id $workshop_id, so the uploader updates that page" >&2; exit 4; }
 
 case "$out" in ""|/|"$HOME"|"$here") echo "package: refusing output folder '$out'" >&2; exit 4;; esac
 rm -rf "$out"

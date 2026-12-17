@@ -6,7 +6,7 @@ using UnityEngine;
 using RimWorld;
 using Verse;
 
-namespace WyuTestRunner.Scenarios
+namespace RimhunterTestRunner.Scenarios
 {
     static class ModSettingsAccess
     {

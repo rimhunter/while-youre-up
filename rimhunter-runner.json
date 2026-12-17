@@ -1,0 +1,24 @@
+{
+  "worldSeed": "wyu-runner-world",
+  "packageId": "rimhunter.whileyoureup",
+  "modAssembly": "WhileYoureUp.dll",
+  "modProject": "Source/WhileYoureUp.csproj",
+  "runnerProject": "TestRunner/Source/WyuTestRunner.csproj",
+  "runnerPackageId": "rimhunter.whileyoureup.testrunner",
+  "runnerAssembly": "WyuTestRunner.dll",
+  "runnerDir": "TestRunner",
+  "scenarioDirs": ["TestRunner/Source"],
+  "stageExclude": ["Source", "Tests", "scripts", "*.proj", "global.json", "*.yaml", "_PublisherPlus.xml", "LICENSE", "NOTICE", ".gitignore", "rimhunter-runner.json"],
+  "modAliases": {
+    "puah-mehni": "1279012058",
+    "puah-continued": "3829549663",
+    "puah-reworked": "3813653998"
+  },
+  "forkGroups": {
+    "puah-fork": ["puah-mehni", "puah-continued", "puah-reworked"]
+  },
+  "extraLaunches": [
+    {"label": "settings import", "casesCommand": ["scripts/test-settings-import", "--cases"], "caseCommand": ["scripts/test-settings-import", "{case}"]},
+    {"label": "language: French", "command": ["scripts/test-language"]}
+  ]
+}

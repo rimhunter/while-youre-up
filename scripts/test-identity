@@ -2,6 +2,9 @@
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$here"
+for v in 1.6 1.7; do
+  [ -f "$v/Assemblies/WhileYoureUp.dll" ] || { echo "build both versions first (dotnet build Build.proj): $v/Assemblies/WhileYoureUp.dll is missing" >&2; exit 4; }
+done
 fail=0
 check() { if "${@:2}" >/dev/null 2>&1; then echo "PASS $1"; else echo "FAIL $1"; fail=1; fi; }
 
@@ -66,7 +69,7 @@ package_check() {
            Languages/English/Keyed/Keys.xml LICENSE NOTICE MODIFICATIONS CHANGELOG.md Source/Mod.cs Source/WhileYoureUp.csproj; do
     [ -f "$out/pkg/$p" ] || { echo "missing $p"; return 1; }
   done
-  for p in TestRunner Tests scripts obj bin .git .gitea WORKSHOP.md; do [ -e "$out/pkg/$p" ] && { echo "unexpected $p"; return 1; }; done
+  for p in TestRunner Tests scripts obj bin .git .gitea .gitmodules rimhunter-runner.json WORKSHOP.md; do [ -e "$out/pkg/$p" ] && { echo "unexpected $p"; return 1; }; done
   [ -z "$(find "$out/pkg/Source" \( -name bin -o -name obj \) -type d)" ] || return 1
 }
 

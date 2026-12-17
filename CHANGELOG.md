@@ -6,6 +6,10 @@ Credit: Anarchoped's "While You're Up - 1.6 Unofficial Update" (AGPL) was read o
 
 Add each new change under "Unreleased" with its date as `- YYYY-MM-DD: what changed`. At release, rename the heading to the version and release date.
 
+## Unreleased
+
+- 2026-11-16: `About/PublishedFileId.txt` holds this mod's own Workshop id (3840774230), so updates go to its page; `scripts/package` refuses to package without it.
+
 ## 4.1.0 (2026-11-15)
 
 ### Identity and license

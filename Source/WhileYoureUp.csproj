@@ -2,7 +2,7 @@
     <PropertyGroup>
         <GameVersion Condition="'$(GameVersion)' != '1.6' And '$(GameVersion)' != '1.7'">invalid</GameVersion>
         <RimWorldRefVersion Condition="'$(GameVersion)' == '1.6'">1.6.4871</RimWorldRefVersion>
-        <RimWorldRefVersion Condition="'$(GameVersion)' == '1.7'">1.7.5005-unstable</RimWorldRefVersion>
+        <RimWorldRefVersion Condition="'$(GameVersion)' == '1.7'">1.7.5011-unstable</RimWorldRefVersion>
         <TargetFramework Condition="'$(GameVersion)' == '1.6'">net472</TargetFramework>
         <TargetFramework Condition="'$(GameVersion)' == '1.7'">net10.0</TargetFramework>
         <GameVersionConstant>RW_$(GameVersion.Replace('.', '_'))</GameVersionConstant>

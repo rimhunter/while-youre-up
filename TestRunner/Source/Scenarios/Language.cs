@@ -3,7 +3,7 @@ using System.Linq;
 using System.Xml.Linq;
 using Verse;
 
-namespace WyuTestRunner.Scenarios
+namespace RimhunterTestRunner.Scenarios
 {
     static class Language
     {

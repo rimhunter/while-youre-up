@@ -5,7 +5,7 @@ using System.Linq;
 using System.Xml;
 using Verse;
 
-namespace WyuTestRunner.Scenarios
+namespace RimhunterTestRunner.Scenarios
 {
     static class SettingsImport
     {
