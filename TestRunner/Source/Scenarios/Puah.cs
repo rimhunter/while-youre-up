@@ -3,7 +3,7 @@ using System.Linq;
 using RimWorld;
 using Verse;
 
-namespace WyuTestRunner.Scenarios
+namespace RimhunterTestRunner.Scenarios
 {
     static class Puah
     {
@@ -94,6 +94,26 @@ namespace WyuTestRunner.Scenarios
 
             var stored = s.Map.listerHaulables.ThingsPotentiallyNeedingHauling().Where(t => s.IsStored(t)).Select(t => t.LabelCap + " at " + s.CellOf(t)).ToList();
             s.Check(stored.Count == 0, "things already in storage should not be on the haul list: " + string.Join(", ", stored));
+        }
+
+        const string UnloadsNearestPackageId = "Memegoddess.PickUpAndHaul";
+
+        static List<string> PlayerLogLines(ScenarioContext s) {
+            using var fs     = new System.IO.FileStream(s.PlayerLogPath, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.ReadWrite | System.IO.FileShare.Delete);
+            using var reader = new System.IO.StreamReader(fs);
+            return reader.ReadToEnd().Split('\n').ToList();
+        }
+
+        [Scenario("puah-fork-that-unloads-to-the-nearest-storage-itself-is-left-alone-with-one-message-and-no-error", MapSize = 80, Mods = "puah-memegoddess")]
+        static void ForkThatUnloadsNearestItself(ScenarioContext s) {
+            if (!LoadedModManager.RunningModsListForReading.Any(m => m.PackageIdPlayerFacing == UnloadsNearestPackageId))
+                throw new ScenarioFailure("Pick Up And Haul - Continued by Meme Goddess is not loaded; launch with --mod puah-memegoddess");
+
+            var errors = s.PlayerLogErrorLines().Where(l => l.IndexOf("Pick Up And Haul", System.StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            s.AreEqual(0, errors.Count, "number of Pick Up And Haul errors in Player.log: " + string.Join(" || ", errors));
+
+            var messages = PlayerLogLines(s).Where(l => l.Contains("While You're Up") && l.Contains(UnloadsNearestPackageId) && l.Contains("leaves its inventory hauling to it")).ToList();
+            s.AreEqual(1, messages.Count, "number of messages that say the fork is left alone: " + string.Join(" || ", messages));
         }
 
         const string StubPackageId = "rimhunter.test.puahstub";

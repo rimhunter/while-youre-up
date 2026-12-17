@@ -1,0 +1,1 @@
+FAIL job build: script scripts/test-thing needs python3, which no step of the job installs (called from the tests in Tests/Unit)

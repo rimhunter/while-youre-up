@@ -31,6 +31,10 @@ partial class Mod
     static readonly MethodInfo PuahMethod_JobDriver_UnloadYourHauledInventory_FirstUnloadableThing =
         AccessTools.DeclaredMethod(PuahType_JobDriver_UnloadYourHauledInventory, "FirstUnloadableThing");
 
+    // Pick Up And Haul - Continued by Meme Goddess (Workshop 3526273433) renamed FirstUnloadableThing to this and picks the nearest best storage itself.
+    static readonly MethodInfo PuahMethod_JobDriver_UnloadYourHauledInventory_FirstUnloadableThingWithDestination =
+        AccessTools.DeclaredMethod(PuahType_JobDriver_UnloadYourHauledInventory, "FirstUnloadableThingWithDestination");
+
     static readonly MethodInfo PuahMethod_JobDriver_UnloadYourHauledInventory_MakeNewToils =
         AccessTools.DeclaredMethod(PuahType_JobDriver_UnloadYourHauledInventory, "MakeNewToils");
 
@@ -69,6 +73,10 @@ partial class Mod
 
     static readonly bool havePuahReworked = puahReworkedMarkerType is not null;
 
+    static readonly bool havePuahUnloadsNearest =
+        PuahMethod_JobDriver_UnloadYourHauledInventory_FirstUnloadableThing is null
+        && PuahMethod_JobDriver_UnloadYourHauledInventory_FirstUnloadableThingWithDestination is not null;
+
     static readonly MethodInfo PuahMethod_CompHauledToInventory_GetComp =
         havePuah ? AccessTools.DeclaredMethod(typeof(ThingWithComps), "GetComp").MakeGenericMethod(PuahType_CompHauledToInventory) : null;
 
@@ -83,7 +91,10 @@ partial class Mod
     static string PuahReworkedOwner() => OwnerLabel(puahReworkedMarkerType.Assembly);
 
     static void ReportPuahStatus() {
-        if (puahForkPresent && puahMissing.Count > 0)
+        if (havePuahUnloadsNearest)
+            Log.Message($"[{mod.Content.Name}] Pick Up And Haul {OwnerLabel(PuahMethod_JobDriver_UnloadYourHauledInventory_FirstUnloadableThingWithDestination.DeclaringType.Assembly)} " +
+                        "already unloads each item at the nearest best storage itself, so this mod leaves its inventory hauling to it.");
+        else if (puahForkPresent && puahMissing.Count > 0)
             Log.Error($"[{mod.Content.Name}] Pick Up And Haul {PuahForkOwner()} lacks what this mod needs: {string.Join("; ", puahMissing)}. " +
                       "The Pick Up And Haul features of this mod are off; everything else works.");
         else if (havePuahReworked)

@@ -1,0 +1,9 @@
+name: CI
+on:
+  pull_request:
+jobs:
+  checks:
+    runs-on: fast
+    steps:
+      - name: Run the check
+        run: scripts/not-there

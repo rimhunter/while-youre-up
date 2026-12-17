@@ -1,0 +1,9 @@
+name: CI
+on:
+  pull_request:
+jobs:
+  build:
+    runs-on: fast
+    steps:
+      - name: Unit tests
+        run: dotnet test --project Tests/Unit

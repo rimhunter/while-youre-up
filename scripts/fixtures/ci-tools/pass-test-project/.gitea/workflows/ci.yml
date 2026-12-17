@@ -1,0 +1,11 @@
+name: CI
+on:
+  pull_request:
+jobs:
+  build:
+    runs-on: fast
+    steps:
+      - name: Install python3
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends python3
+      - name: Unit tests
+        run: dotnet test --project Tests/Unit

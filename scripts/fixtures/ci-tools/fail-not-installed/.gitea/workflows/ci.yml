@@ -1,0 +1,12 @@
+name: CI
+on:
+  pull_request:
+jobs:
+  checks:
+    name: Checks
+    runs-on: fast
+    steps:
+      - name: Build
+        run: dotnet build --nologo
+      - name: Run the check
+        run: scripts/test-thing

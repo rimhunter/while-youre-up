@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$here"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+fail=0
+cases=0
+
+run_case() {
+  local dir="$1" name="$2" want_exit want_msg got_exit=0
+  want_exit="$(cat "$dir/expect-exit")"
+  want_msg="$(cat "$dir/expect-message")"
+  scripts/test-ci-tools --root "$dir" >"$work/out" 2>&1 || got_exit=$?
+  cases=$((cases + 1))
+  if [ "$got_exit" != "$want_exit" ]; then
+    echo "FAIL $name: exit $got_exit, wanted $want_exit"
+    fail=1
+  fi
+  if ! grep -qF -- "$want_msg" "$work/out"; then
+    echo "FAIL $name: message not printed: $want_msg"
+    fail=1
+  fi
+}
+
+for d in scripts/fixtures/ci-tools/*/; do
+  d="${d%/}"
+  [ ! -e "$d/needs-bytes" ] || continue
+  run_case "$d" "$(basename "$d")"
+done
+
+# Invalid UTF-8 is written here, never committed, so diff tools can read every committed file.
+bad="$work/not-utf8"
+cp -r scripts/fixtures/ci-tools/fail-not-utf8 "$bad"
+mkdir -p "$bad/scripts"
+printf '#!/bin/sh\necho \377\376\n' >"$bad/scripts/test-thing"
+run_case "$bad" fail-not-utf8
+badwf="$work/workflow-not-utf8"
+cp -r scripts/fixtures/ci-tools/fail-workflow-not-utf8 "$badwf"
+mkdir -p "$badwf/.gitea/workflows"
+printf 'name: CI \377\376\njobs:\n  a:\n    steps:\n      - run: scripts/x\n' >"$badwf/.gitea/workflows/ci.yml"
+run_case "$badwf" fail-workflow-not-utf8
+
+# A pinned action is written here too, so no committed fixture carries a pin the CI gates judge.
+setup="$work/setup-python"
+cp -r scripts/fixtures/ci-tools/pass-setup-python "$setup"
+mkdir -p "$setup/.gitea/workflows"
+printf 'name: CI\non:\n  pull_request:\njobs:\n  checks:\n    runs-on: fast\n    steps:\n      - uses: actions/setup-python\n      - name: Run the check\n        run: scripts/test-thing\n' >"$setup/.gitea/workflows/ci.yml"
+run_case "$setup" pass-setup-python
+
+# Workflows with a carriage return or a container pin are written here too, so no committed
+# fixture carries a pin the CI gates judge or a line ending a checkout could rewrite.
+crlf="$work/crlf"
+cp -r scripts/fixtures/ci-tools/pass-crlf "$crlf"
+mkdir -p "$crlf/.gitea/workflows"
+printf 'name: CI\r\non:\r\n  pull_request:\r\njobs:\r\n  checks:\r\n    runs-on: fast\r\n    steps:\r\n      - name: Install python3\r\n        run: apt-get install -y python3\r\n      - name: Run the check\r\n        run: scripts/test-thing\r\n' >"$crlf/.gitea/workflows/ci.yml"
+run_case "$crlf" pass-crlf
+pyimg="$work/python-image"
+cp -r scripts/fixtures/ci-tools/pass-python-image "$pyimg"
+mkdir -p "$pyimg/.gitea/workflows"
+printf 'name: CI\non:\n  pull_request:\njobs:\n  checks:\n    runs-on: fast\n    container:\n      image: python:3.12\n    steps:\n      - name: Run the check\n        run: scripts/test-thing\n' >"$pyimg/.gitea/workflows/ci.yml"
+run_case "$pyimg" pass-python-image
+pycon="$work/python-container"
+cp -r scripts/fixtures/ci-tools/pass-python-container "$pycon"
+mkdir -p "$pycon/.gitea/workflows"
+printf 'name: CI\non:\n  pull_request:\njobs:\n  checks:\n    runs-on: fast\n    container: python:3.12\n    steps:\n      - name: Run the check\n        run: scripts/test-thing\n' >"$pycon/.gitea/workflows/ci.yml"
+run_case "$pycon" pass-python-container
+
+big="$work/oversize"
+mkdir -p "$big/.gitea/workflows" "$big/scripts"
+cp scripts/fixtures/ci-tools/pass/.gitea/workflows/ci.yml "$big/.gitea/workflows/ci.yml"
+head -c 1048577 /dev/zero | tr '\0' 'a' >"$big/scripts/test-thing"
+printf '1\n' >"$big/expect-exit"
+printf 'FAIL scripts/test-thing is larger than 1048576 bytes\n' >"$big/expect-message"
+run_case "$big" oversize
+
+# Run time must follow the workflow's size: the slow version started several processes per job
+# (about 25 ms each on a fast host), so 2000 jobs took far more than the bound below, which
+# the linear version meets with a wide margin.
+timed_jobs() {
+  local n="$1" dir="$work/jobs-$1" i=0 t0
+  mkdir -p "$dir/.gitea/workflows" "$dir/scripts"
+  {
+    printf 'name: CI\non:\n  pull_request:\njobs:\n'
+    while [ "$i" -lt "$n" ]; do
+      printf '  job%s:\n    runs-on: fast\n    steps:\n      - name: Install python3\n        run: apt-get install -y python3\n      - name: Run\n        run: scripts/test-thing\n' "$i"
+      i=$((i + 1))
+    done
+  } >"$dir/.gitea/workflows/ci.yml"
+  cp scripts/fixtures/ci-tools/pass/scripts/test-thing "$dir/scripts/test-thing"
+  printf '0\n' >"$dir/expect-exit"
+  printf 'PASS ' >"$dir/expect-message"
+  t0="$(date +%s)"
+  run_case "$dir" "workflow-with-$n-jobs"
+  elapsed=$(($(date +%s) - t0))
+}
+timed_jobs 1000
+t_small="$elapsed"
+timed_jobs 2000
+t_large="$elapsed"
+if [ "$t_large" -ge 20 ] || [ "$t_large" -gt $((t_small * 2 + 3)) ]; then
+  echo "FAIL run time is not linear: 1000 jobs took ${t_small}s, 2000 jobs took ${t_large}s"
+  fail=1
+fi
+
+if [ "$fail" != 0 ]; then
+  exit 1
+fi
+echo "PASS $cases fixture cases"

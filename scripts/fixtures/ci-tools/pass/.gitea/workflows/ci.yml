@@ -1,0 +1,14 @@
+name: CI
+on:
+  pull_request:
+jobs:
+  checks:
+    name: Checks
+    runs-on: fast
+    steps:
+      - name: Install python3
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends python3
+      - name: Run the check
+        run: scripts/test-thing
+      - name: Plain command
+        run: dotnet build --nologo

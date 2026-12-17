@@ -1,4 +1,4 @@
-namespace WyuTestRunner.Scenarios
+namespace RimhunterTestRunner.Scenarios
 {
     static class Smoke
     {

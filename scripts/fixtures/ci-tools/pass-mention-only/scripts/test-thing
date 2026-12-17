@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# the other checks need python3, this one does not
+echo "run scripts/other for python3 checks"
+command -v python3 >/dev/null || echo "no python3 here"
+# usage: run it first; python3 -c "print(1)" is only an example

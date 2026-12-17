@@ -4,7 +4,7 @@ using System.Reflection;
 using RimWorld;
 using Verse;
 
-namespace WyuTestRunner.Scenarios
+namespace RimhunterTestRunner.Scenarios
 {
     static class StorageModLoop
     {

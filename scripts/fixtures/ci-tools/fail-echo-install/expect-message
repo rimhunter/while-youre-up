@@ -1,0 +1,1 @@
+FAIL job checks: script scripts/test-thing needs python3, which no step of the job installs

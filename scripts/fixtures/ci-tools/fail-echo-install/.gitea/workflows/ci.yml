@@ -1,0 +1,11 @@
+name: CI
+on:
+  pull_request:
+jobs:
+  checks:
+    runs-on: fast
+    steps:
+      - name: Say it
+        run: echo 'do not install python3 here'
+      - name: Run the check
+        run: scripts/test-thing

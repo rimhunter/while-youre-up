@@ -6,6 +6,13 @@ Credit: Anarchoped's "While You're Up - 1.6 Unofficial Update" (AGPL) was read o
 
 Add each new change under "Unreleased" with its date as `- YYYY-MM-DD: what changed`. At release, rename the heading to the version and release date.
 
+## 4.1.2 (2026-12-17)
+
+- 2026-12-17: fix, Pick Up And Haul - Continued by Meme Goddess (Workshop 3526273433, packageId `Memegoddess.PickUpAndHaul`, updated 2026-12-13) no longer gets a red error. That build renamed `JobDriver_UnloadYourHauledInventory.FirstUnloadableThing` to `FirstUnloadableThingWithDestination`, so this mod reported the method missing; a player's log showed it. The mod now recognizes the build, logs one message that it already unloads each item at the nearest best storage itself, and leaves its inventory hauling to it, as it does for Pick Up And Haul - Reworked. This mod's Pick Up And Haul features were off for that build before and stay off; nothing else changes. Not supported: this build's own hauling settings and any other member it may have changed were not tested beyond the one scenario `puah-fork-that-unloads-to-the-nearest-storage-itself-is-left-alone-with-one-message-and-no-error`, run on 1.7 with the build installed from the Workshop. Found by a failing scenario: with the old code it reports the exact error above.
+- 2026-11-25: the tools table in `CONTRIBUTING.md` lists `grep` for `scripts/test-ci-tools-fixtures`, which calls it.
+- 2026-11-25: CI runs `scripts/test-ci-tools` first, which fails by name when a job runs a script that needs python3 and installs none; `CONTRIBUTING.md` lists the tools each script calls.
+- 2026-11-16: `About/PublishedFileId.txt` holds this mod's own Workshop id (3840774230), so updates go to its page; `scripts/package` refuses to package without it.
+
 ## 4.1.0 (2026-11-15)
 
 ### Identity and license

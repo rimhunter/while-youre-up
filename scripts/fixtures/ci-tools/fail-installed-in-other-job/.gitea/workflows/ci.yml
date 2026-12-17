@@ -1,0 +1,14 @@
+name: CI
+on:
+  pull_request:
+jobs:
+  first:
+    runs-on: fast
+    steps:
+      - name: Install python3
+        run: apt-get install -y python3
+  second:
+    runs-on: fast
+    steps:
+      - name: Run the check
+        run: scripts/test-thing

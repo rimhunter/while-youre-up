@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -e
+python3 -I - <<'PY'
+print(1)
+PY

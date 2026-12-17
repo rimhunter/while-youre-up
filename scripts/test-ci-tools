@@ -1,0 +1,239 @@
+#!/bin/sh
+# Fails when a CI job runs a scripts/ command that needs python3 and no step of that job installs it.
+# Plain POSIX sh, grep, sed, awk, wc, iconv and readlink: it runs in a job that has no python3.
+# Usage: scripts/test-ci-tools [--root DIR] [--workflow FILE]   (FILE is relative to DIR)
+set -eu
+
+root=""
+workflow=".gitea/workflows/ci.yml"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --root) [ $# -ge 2 ] || { echo "FAIL --root needs a directory"; exit 2; }; root="$2"; shift 2 ;;
+    --workflow) [ $# -ge 2 ] || { echo "FAIL --workflow needs a file"; exit 2; }; workflow="$2"; shift 2 ;;
+    *) echo "FAIL unknown argument $1"; exit 2 ;;
+  esac
+done
+if [ -z "$root" ]; then
+  root="$(cd "$(dirname "$0")/.." && pwd)"
+fi
+root="$(cd "$root" && pwd -P)" || { echo "FAIL cannot enter root $root"; exit 1; }
+cd "$root"
+
+# The tool is spelled with a character class so this file never contains the word it looks for.
+tool_re='python[3]'
+tool_name="$(printf 'python%s' 3)"
+max_bytes=1048576
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+: >"$work/checked"
+: >"$work/bad"
+rm -f "$work/failed"
+
+if [ ! -f "$workflow" ] || [ ! -r "$workflow" ]; then
+  echo "FAIL cannot read workflow $workflow"
+  exit 1
+fi
+if ! iconv -f UTF-8 -t UTF-8 "$workflow" >/dev/null 2>&1; then
+  echo "FAIL $workflow is not valid UTF-8"
+  exit 1
+fi
+
+tr -d '\r' <"$workflow" >"$work/workflow"
+
+# One record per line: JOB id, SCRIPT id path, TESTDIR id dir, INSTALL id.
+awk -v tool_re="$tool_re" '
+BEGIN {
+  install_re = "(^|[;&|(]|[ ](then|do))[ ]*(sudo[ ]+)?(apt-get|apt|apk|dnf|yum)[ ]+([^;&|]*[ ])?(install|add)[ ]+([^;&|]*[ ])?" tool_re "([ ;&|]|$)"
+}
+function indent(s,   t) { t = s; sub(/[^ ].*$/, "", t); return length(t) }
+function process(text,   rest, a) {
+  if (text ~ /^[ \t]*#/) return
+  if (text ~ /\\[ \t]*$/) { sub(/\\[ \t]*$/, " ", text); joined = joined text; return }
+  text = joined text
+  joined = ""
+  if (text ~ install_re) print "INSTALL\t" job
+  if (match(text, /dotnet test[ ]+(--project[ ]+)?[A-Za-z0-9._\/-]+/)) {
+    a = substr(text, RSTART, RLENGTH)
+    sub(/^dotnet test[ ]+(--project[ ]+)?/, "", a)
+    if (a !~ /^-/) print "TESTDIR\t" job "\t" a
+  }
+  rest = text
+  while (match(rest, /(^|[^A-Za-z0-9_\/])(\.\/)?scripts\/[A-Za-z0-9._-]+/)) {
+    a = substr(rest, RSTART, RLENGTH)
+    sub(/^[^s.]*(\.\/)?/, "", a)
+    sub(/^\.\//, "", a)
+    print "SCRIPT\t" job "\t" a
+    rest = substr(rest, RSTART + RLENGTH)
+  }
+}
+/^jobs:[ \t]*$/ { injobs = 1; next }
+injobs && /^[^ #\t]/ { injobs = 0 }
+!injobs { next }
+/^  [A-Za-z0-9_-]+:[ \t]*$/ { job = $1; sub(/:$/, "", job); print "JOB\t" job; inrun = 0; next }
+/^    container:[ ]*$/ { cont = 1 }
+/^    [A-Za-z_-]+:/ && $0 !~ /^    container:/ { cont = 0 }
+/^    container:[^a-z]*python:/ { print "INSTALL\t" job }
+cont && /^      image:[^a-z]*python:/ { print "INSTALL\t" job }
+{
+  if (inrun && $0 !~ /^[ \t]*$/) {
+    if (indent($0) > runind) { process($0); next }
+    inrun = 0
+  } else if (inrun) { next }
+  if ($0 ~ /^[ ]*(- )?run:/) {
+    runind = index($0, "run:") - 1
+    rest = substr($0, runind + 5)
+    sub(/^[ \t]+/, "", rest)
+    if (rest ~ /^[|>][-+0-9]*[ \t]*(#.*)?$/) { inrun = 1 } else { process(rest) }
+    next
+  }
+  if ($0 ~ /^[ ]*(- )?uses:.*setup-python/) print "INSTALL\t" job
+}
+' "$work/workflow" >"$work/records"
+
+if ! grep -q '^JOB' "$work/records"; then
+  echo "FAIL $workflow has no jobs"
+  exit 1
+fi
+
+# check_file PATH: records a failure and returns 1 when the script cannot be trusted.
+check_file() {
+  p="$1"
+  if grep -qxF -- "$p" "$work/checked"; then
+    ! grep -qxF -- "$p" "$work/bad"
+    return
+  fi
+  printf '%s\n' "$p" >>"$work/checked"
+  if [ ! -f "$p" ]; then
+    echo "FAIL job $job: $p is run by a step and is not a file"
+  elif [ ! -r "$p" ]; then
+    echo "FAIL $p is not readable"
+  else
+    real="$(readlink -f -- "$p")"
+    case "$real" in
+      "$root"/*) ;;
+      *) echo "FAIL $p resolves outside the checked root"; printf '%s\n' "$p" >>"$work/bad"; : >"$work/failed"; return 1 ;;
+    esac
+    size="$(wc -c <"$p")"
+    if [ "$size" -gt "$max_bytes" ]; then
+      echo "FAIL $p is larger than $max_bytes bytes"
+    elif ! iconv -f UTF-8 -t UTF-8 "$p" >/dev/null 2>&1; then
+      echo "FAIL $p is not valid UTF-8"
+    else
+      return 0
+    fi
+  fi
+  printf '%s\n' "$p" >>"$work/bad"
+  : >"$work/failed"
+  return 1
+}
+
+# uses_tool PATH: true when the script runs the tool as a command. Comments, messages and a
+# test such as command -v do not count.
+uses_tool() {
+  if sed -n '1p' "$1" | grep -Eq "^#!.*$tool_re"; then return 0; fi
+  grep -v '^[[:space:]]*#' "$1" |
+    grep -Eq "(^|[;&|(\`]|\\\$\()[[:space:]]*((then|do|else)[[:space:]]+)?((exec|env)[[:space:]]+)?$tool_re([[:space:]]|\$)"
+}
+
+# find_tool START: writes to $work/hit the script that uses the tool, reachable from START
+# through scripts/NAME references, or leaves it empty.
+find_tool() {
+  : >"$work/hit"
+  : >"$work/seen"
+  printf '%s\n' "$1" >"$work/queue"
+  while [ -s "$work/queue" ]; do
+    cur="$(sed -n '1p' "$work/queue")"
+    sed '1d' "$work/queue" >"$work/queue.next"
+    mv "$work/queue.next" "$work/queue"
+    grep -qxF -- "$cur" "$work/seen" && continue
+    printf '%s\n' "$cur" >>"$work/seen"
+    check_file "$cur" || continue
+    if uses_tool "$cur"; then
+      printf '%s\n' "$cur" >"$work/hit"
+      return 0
+    fi
+    grep -o 'scripts/[A-Za-z0-9._-]*' "$cur" | sort -u | while IFS= read -r ref; do
+      [ -f "$ref" ] && printf '%s\n' "$ref"
+    done >>"$work/queue" || true
+  done
+  return 0
+}
+
+# test_scripts DIR: appends "DIR<TAB>scripts/NAME<TAB>origin" to dirscripts for every existing
+# script the C# sources under DIR name as "scripts/NAME" or "scripts", "NAME" (a name built at
+# run time is not seen). Runs once per directory, whatever number of jobs use it.
+test_scripts() {
+  td="$1"
+  if [ ! -d "$td" ]; then
+    echo "FAIL job $job: test project $td is run by a step and is not a directory"
+    : >"$work/failed"
+    return
+  fi
+  find "$td" \( -type f -o -type l \) -name '*.cs' | sort >"$work/cs-files"
+  while IFS= read -r cs; do
+    check_file "$cs" || continue
+    {
+      grep -o 'scripts/[A-Za-z0-9._-]*' "$cs" || true
+      grep -oE '"scripts", *"[A-Za-z0-9._-]+"' "$cs" | sed -E 's/"scripts", *"([^"]*)"/scripts\/\1/' || true
+    } | sort -u | while IFS= read -r ref; do
+      if [ -f "$ref" ]; then printf '%s\t%s\t%s\n' "$td" "$ref" "the tests in $td"; fi
+    done >>"$work/dirscripts"
+  done <"$work/cs-files"
+}
+
+# Each stage below reads whole files once, so the run time grows in step with the workflow:
+# nothing starts a process per job except the work done once per distinct script or directory.
+: >"$work/dirscripts"
+awk -F '\t' '$1 == "TESTDIR" && !seen[$3]++ { print $2 "\t" $3 }' "$work/records" >"$work/dirs"
+while IFS="$(printf '\t')" read -r job tdir; do
+  test_scripts "$tdir"
+done <"$work/dirs"
+
+awk -F '\t' '
+FILENAME == ARGV[1] { n[$1]++; r[$1, n[$1]] = $2; o[$1, n[$1]] = $3; next }
+$1 == "INSTALL" { inst[$2] = 1 }
+$1 == "SCRIPT" { add($2, $3, "") }
+$1 == "TESTDIR" { for (i = 1; i <= n[$3]; i++) add($2, r[$3, i], o[$3, i]) }
+function add(j, p, origin,   k) {
+  k = j "\t" p "\t" origin
+  if (!(k in seen)) { seen[k] = 1; order[++c] = k }
+}
+END {
+  for (i = 1; i <= c; i++) {
+    split(order[i], f, "\t")
+    print f[1] "\t" f[2] "\t" (inst[f[1]] ? 1 : 0) "\t" f[3]
+  }
+}' "$work/dirscripts" "$work/records" >"$work/pairs"
+
+cut -f2 "$work/pairs" | sort -u >"$work/starts"
+: >"$work/hits"
+while IFS= read -r start; do
+  [ -n "$start" ] || continue
+  job="$(awk -F '\t' -v s="$start" '$2 == s { print $1; exit }' "$work/pairs")"
+  find_tool "$start"
+  printf '%s\t%s\n' "$start" "$(cat "$work/hit")" >>"$work/hits"
+done <"$work/starts"
+
+steps="$(grep -c . "$work/pairs" || true)"
+awk -F '\t' -v tool="$tool_name" '
+FILENAME == ARGV[1] { hit[$1] = $2; next }
+$3 == 0 && hit[$2] != "" {
+  sfx = ($4 == "") ? "" : " (called from " $4 ")"
+  via = (hit[$2] == $2) ? "" : " through " hit[$2]
+  print "FAIL job " $1 ": script " $2 " needs " tool via ", which no step of the job installs" sfx
+}' "$work/hits" "$work/pairs" >"$work/messages"
+cat "$work/messages"
+if [ -s "$work/messages" ]; then
+  : >"$work/failed"
+fi
+
+in_scope="$(find scripts -maxdepth 1 -type f | wc -l | tr -d ' ')"
+reached="$(grep -c '^scripts/' "$work/checked" || true)"
+sources="$(grep -vc '^scripts/' "$work/checked" || true)"
+echo "scanned $reached of $in_scope files under scripts/ and $sources test sources ($steps job and script pairs); scripts no job reaches are out of scope"
+
+if [ -e "$work/failed" ]; then
+  exit 1
+fi
+echo "PASS every script a job runs finds its $tool_name installed in that job"

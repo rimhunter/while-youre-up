@@ -1,0 +1,11 @@
+name: CI
+on:
+  pull_request:
+jobs:
+  checks:
+    runs-on: fast
+    steps:
+      - name: Run the check
+        run: |
+          # scripts/test-thing needs nothing but a shell
+          scripts/test-thing
